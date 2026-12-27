@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Крипто-конвертер</title>
+<style>
+:root { --bg: #0f172a; --card: rgba(30,41,59,0.92); --acc: #38bdf8; }
+* { transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease; }
+body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: #fff; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; overflow: hidden; }
+.layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; will-change: transform; }
+.coin { position: absolute; bottom: -60px; opacity: 0.18; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; animation: fly linear infinite; }
+@keyframes fly { 0% { transform: translate3d(0,0,0) rotate(0); } 100% { transform: translate3d(35vw,-120vh,0) rotate(360deg); } }
+.snow { position: absolute; top: -20px; background: #fff; border-radius: 50%; opacity: 0.8; animation: fall linear infinite; }
+.rain { position: absolute; top: -20px; width: 2px; height: 16px; background: #93c5fd; opacity: 0.7; animation: rain linear infinite; }
+.leaf { position: absolute; top: -30px; font-size: 20px; animation: fall linear infinite; }
+@keyframes fall { 0% { transform: translate3d(0,0,0) rotate(0); } 100% { transform: translate3d(20px,110vh,0) rotate(360deg); } }
+@keyframes rain { 0% { transform: translate3d(0,0,0) rotate(15deg); } 100% { transform: translate3d(-15vw,110vh,0) rotate(15deg); } }
+.card { position: relative; z-index: 2; background: var(--card); backdrop-filter: blur(10px); padding: 26px; border-radius: 16px; width: 360px; box-shadow: 0 12px 32px rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.12); }
+h2 { margin: 0 0 16px; text-align: center; color: var(--acc); }
+.themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 16px; }
+.t-btn { padding: 8px 2px; font-size: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.18); background: rgba(15,23,42,0.85); color: #fff; cursor: pointer; }
+.t-btn:hover { border-color: var(--acc); }
+.t-btn.active { background: var(--acc); color: #0f172a; font-weight: bold; border-color: var(--acc); transform: scale(1.03); }
+label { display: block; font-size: 13px; color: #94a3b8; margin: 10px 0 4px; }
+input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15); background: #0f172a; color: #fff; font-size: 15px; box-sizing: border-box; }
+.btn { width: 100%; padding: 12px; background: var(--acc); color: #0f172a; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 15px; }
+.btn:hover { filter: brightness(1.1); }
+.res { margin-top: 15px; padding: 12px; background: #0f172a; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; font-weight: bold; color: #4ade80; border: 1px solid rgba(255,255,255,0.1); }
+.badge { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 14px; flex-shrink: 0; }
+.st { text-align: center; font-size: 12px; color: #94a3b8; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="layer" id="bg"></div>
+<div class="layer" id="wth"></div>
+<div class="card">
+<h2>Крипто-калькулятор</h2>
+<div class="themes">
+<button class="t-btn active" id="t-def" onclick="setT('def')">🌌 Тёмная</button>
+<button class="t-btn" id="t-win" onclick="setT('win')">❄️ Зима</button>
+<button class="t-btn" id="t-aut" onclick="setT('aut')">🍂 Осень</button>
+<button class="t-btn" id="t-neo" onclick="setT('neo')">💎 Неон</button>
+</div>
+<label>Сумма:</label>
+<input type="number" id="amt" value="100" min="0" step="any" oninput="go()">
+<label>Криптовалюта / Валюта:</label>
+<select id="cry" onchange="chg()">
+<option value="tgstars" data-s="STARS">Telegram Stars (⭐)</option>
+<option value="bitcoin" data-s="BTC">Bitcoin (BTC)</option>
+<option value="ethereum" data-s="ETH">Ethereum (ETH)</option>
+<option value="the-open-network" data-s="TON">Toncoin (TON)</option>
+<option value="tether" data-s="USDT">Tether (USDT)</option>
+</select>
+<label>Валюта расчёта:</label>
+<select id="fiat" onchange="go()">
+<option value="rub">Российский рубль (RUB)</option>
+<option value="usd">Доллар США (USD)</option>
+<option value="eur">Евро (EUR)</option>
+</select>
+<button class="btn" onclick="go(true)">Обновить курс</button>
+<div class="res" id="res">Загрузка...</div>
+<div class="st" id="st">API: CoinGecko + Fragment Rate</div>
+</div>
+<script>
+const M = { STARS:{i:'⭐',c:'#eab308'}, BTC:{i:'₿',c:'#f7931a'}, ETH:{i:'Ξ',c:'#627eea'}, TON:{i:'💎',c:'#0098ea'}, USDT:{i:'₮',c:'#26a17b'} };
+const THEMES = {
+  def: { bg:'#0f172a', acc:'#38bdf8', html:'' },
+  neo: { bg:'#06201a', acc:'#10b981', html:'' },
+  win: { bg:'#0b192c', acc:'#7dd3fc', html: Array.from({length:35},()=>`<div class="snow" style="width:${3+Math.random()*5}px;height:${3+Math.random()*5}px;left:${Math.random()*100}vw;animation-duration:${4+Math.random()*5}s;animation-delay:${-Math.random()*9}s"></div>`).join('') },
+  aut: { bg:'#231712', acc:'#f97316', html: Array.from({length:35},()=>`<div class="rain" style="left:${Math.random()*115}vw;animation-duration:${0.7+Math.random()*0.5}s;animation-delay:${-Math.random()*2}s"></div>`).join('') + Array.from({length:14},(_,i)=>`<div class="leaf" style="left:${Math.random()*100}vw;animation-duration:${5+Math.random()*5}s;animation-delay:${-Math.random()*9}s">${i%2?'🍂':'🍁'}</div>`).join('') }
+};
+let curT = 'def', rateCache = {};
+function setT(t) {
+  if (curT === t) return;
+  curT = t;
+  document.querySelectorAll('.t-btn').forEach(b=>b.classList.toggle('active', b.id==='t-'+t));
+  const R = document.documentElement.style;
+  R.setProperty('--bg', THEMES[t].bg);
+  R.setProperty('--acc', THEMES[t].acc);
+  document.getElementById('wth').innerHTML = THEMES[t].html;
+}
+function drawBg(s) {
+  document.getElementById('bg').innerHTML = Array.from({length:15},()=>{
+    let sz=30+Math.random()*28;
+    return `<div class="coin" style="width:${sz}px;height:${sz}px;background:${M[s].c};font-size:${sz*0.5}px;left:${Math.random()*110-20}vw;animation-duration:${9+Math.random()*9}s;animation-delay:${-Math.random()*15}s">${M[s].i}</div>`;
+  }).join('');
+}
+function chg() { const s=document.getElementById('cry'); drawBg(s.options[s.selectedIndex].dataset.s); go(); }
+async function go(force=false) {
+  const a=parseFloat(document.getElementById('amt').value), s=document.getElementById('cry'), id=s.value, sym=s.options[s.selectedIndex].dataset.s, f=document.getElementById('fiat').value, r=document.getElementById('res'), st=document.getElementById('st'), key=id+'_'+f;
+  if(!a||a<=0){ r.style.color='#f87171'; r.innerText='Введите сумму'; return; }
+  try {
+    let rate = (!force && rateCache[key]) ? rateCache[key] : null;
+    if (!rate) {
+      r.style.color='var(--acc)'; r.innerText='Загрузка...';
+      const apiId = (id === 'tgstars') ? 'tether' : id;
+      const u='https://'+['api','coingecko','com'].join('.')+'/api/v3/simple/price?ids='+apiId+'&vs_currencies='+f;
+      const res=await fetch(u), d=await res.json();
+      let rawRate = d[apiId][f];
+      rate = rateCache[key] = (id === 'tgstars') ? (rawRate * 0.015) : rawRate;
+    }
+    const tot=(a*rate).toLocaleString('ru-RU',{maximumFractionDigits:2});
+    r.style.color='#4ade80'; r.innerHTML=`<span class="badge" style="background:${M[sym].c}">${M[sym].i}</span><span>${a} ${sym} = ${tot} ${f.toUpperCase()}</span>`;
+    st.innerText=`Курс (${id==='tgstars'?'Fragment/CoinGecko':'CoinGecko'}): 1 ${sym} = ${rate.toLocaleString('ru-RU',{maximumFractionDigits:4})} ${f.toUpperCase()}`;
+  } catch(e) { r.style.color='#f87171'; r.innerText='Ошибка сети'; st.innerText='Подождите 10 сек и нажмите снова'; }
+}
+window.onload=()=>{ drawBg('STARS'); go(); };
+</script>
+</body>
+</html>
